@@ -80,8 +80,10 @@ username:hashHex:saltHex:lastLogin:isAdmin
 ```
 Ejemplo real de una línea del archivo:
 ```
-admin:4e4420ba753f29ce6ac522e74a6f9db51671445083a946a303df845ddcd81661:e36098ebac08e12af890741104920a13:2026-06-08 14:26:24:true
+admin|4e4420ba753f29ce6ac522e74a6f9db51671445083a946a303df845ddcd81661|e36098ebac08e12af890741104920a13|2026-06-08 14:26:24|true
 ```
+Se usa `|` como separador porque el campo `lastLogin` contiene el carácter `:` en la hora,
+lo que causaría conflicto si se usara `:` como separador.
 La contraseña `Admin123` nunca aparece en el archivo. Solo aparece su derivada PBKDF2.
 
 ### 2.4 Reglas de negocio implementadas

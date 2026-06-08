@@ -15,39 +15,49 @@ import java.util.Scanner;
 /**
  * Punto de entrada del Sistema de Login Seguro.
  *
- * <p>Responsabilidades de esta clase:
+ * <p>Esta clase se encarga de:</p>
  * <ul>
- *   <li>Crear e inyectar todas las dependencias (repositorio, servicios, menús).</li>
- *   <li>Inicializar el sistema en el primer arranque (crear el admin por defecto).</li>
- *   <li>Presentar el formulario de login y dirigir al menú correspondiente
- *       según el tipo de usuario autenticado.</li>
+ *   <li>Crear todas las dependencias del sistema (repositorio, servicios y menús).</li>
+ *   <li>Detectar si es la primera ejecución y crear el administrador por defecto.</li>
+ *   <li>Mostrar el formulario de login y redirigir al menú correspondiente
+ *       según el tipo de usuario autenticado (administrador o usuario común).</li>
  * </ul>
  *
- * <p><b>Compilación y ejecución:</b>
- * <pre>
- *   Windows (PowerShell):
- *     javac -d out (Get-ChildItem -Recurse -Filter *.java src | Select-Object -ExpandProperty FullName)
- *     java -cp out Main
+ * <p><b>Cómo compilar y ejecutar:</b></p>
  *
- *   Linux / macOS (Bash):
- *     javac -d out $(find src -name "*.java")
- *     java -cp out Main
+ * <p>En Windows (PowerShell), desde la raíz del proyecto:</p>
+ * <pre>
+ *   $sources = Get-ChildItem -Recurse -Filter *.java src | Select-Object -ExpandProperty FullName
+ *   javac -encoding UTF-8 -d out $sources
+ *   java -cp out Main
+ * </pre>
+ *
+ * <p>En Linux o macOS (Bash):</p>
+ * <pre>
+ *   find src -name "*.java" | xargs javac -encoding UTF-8 -d out
+ *   java -cp out Main
  * </pre>
  */
 public class Main {
 
-    // Nombre del archivo donde se persisten los usuarios.
-    // Se crea en el directorio de trabajo actual al ejecutar el programa.
+    /**
+     * Nombre del archivo donde se guardan los usuarios.
+     * Se crea en el directorio desde donde se ejecuta el programa.
+     */
     private static final String ARCHIVO_USUARIOS = "usuarios.txt";
 
-    // Credenciales del administrador por defecto (primera ejecucion).
-    private static final String ADMIN_USERNAME = "admin";
+    /**
+     * Credenciales del administrador que se crean en la primera ejecución.
+     * Se recomienda cambiar la contraseña después del primer login.
+     */
+    private static final String ADMIN_USERNAME          = "admin";
     private static final String ADMIN_CONTRASENA_DEFAULT = "Admin123";
 
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
         UsuarioRepository repo = new UsuarioRepository(ARCHIVO_USUARIOS);
 
+        // Verificar si es la primera ejecución y crear el admin si es necesario.
         try {
             inicializarSistema(repo);
         } catch (IOException e) {
@@ -55,24 +65,24 @@ public class Main {
             return;
         }
 
-        AuthService authService   = new AuthService(repo);
+        // Crear los servicios y los menús, inyectando sus dependencias.
+        AuthService  authService  = new AuthService(repo);
         AdminService adminService = new AdminService(repo);
-        UserService userService   = new UserService(repo);
+        UserService  userService  = new UserService(repo);
 
         MenuAdmin   menuAdmin   = new MenuAdmin(adminService, authService, scanner);
         MenuUsuario menuUsuario = new MenuUsuario(userService, authService, scanner);
 
         System.out.println("╔══════════════════════════════════════╗");
-        System.out.println("║    SISTEMA DE LOGIN SEGURO           ║");
-        System.out.println("║    Criptografia: PBKDF2-HMAC-SHA256  ║");
+        System.out.println("║      SISTEMA DE LOGIN SEGURO         ║");
+        System.out.println("║   Algoritmo: PBKDF2-HMAC-SHA256      ║");
         System.out.println("╚══════════════════════════════════════╝");
 
-        // Bucle principal: el programa sigue corriendo hasta que el usuario
-        // elige la opcion "Salir del programa" desde la pantalla de login.
+        // Bucle principal: el programa sigue corriendo hasta que el usuario elige salir.
         while (true) {
-            System.out.println("\n  [L] Iniciar sesion");
+            System.out.println("\n  [L] Iniciar sesión");
             System.out.println("  [S] Salir del programa");
-            System.out.print("  Opcion: ");
+            System.out.print("  Opción: ");
 
             String opcion = scanner.nextLine().trim().toUpperCase();
 
@@ -82,7 +92,7 @@ public class Main {
             }
 
             if (!opcion.equals("L")) {
-                System.out.println("  Opcion no valida.");
+                System.out.println("  Opción no válida.");
                 continue;
             }
 
@@ -90,7 +100,7 @@ public class Main {
             System.out.print("\n  Usuario: ");
             String username = scanner.nextLine().trim();
 
-            System.out.print("  Contrasena: ");
+            System.out.print("  Contraseña: ");
             String contrasena = scanner.nextLine();
 
             AuthService.ResultadoLogin resultado;
@@ -102,17 +112,21 @@ public class Main {
             }
 
             switch (resultado) {
-                case USUARIO_NO_EXISTE -> System.out.println("\n  Usuario no encontrado.");
-                case CONTRASENA_INCORRECTA -> System.out.println("\n  Contrasena incorrecta.");
+                case USUARIO_NO_EXISTE ->
+                        System.out.println("\n  No existe ningún usuario con ese nombre.");
+
+                case CONTRASENA_INCORRECTA ->
+                        System.out.println("\n  Contraseña incorrecta.");
 
                 case EXITOSO_DEBE_CAMBIAR_CONTRASENA -> {
-                    // La contrasena fue blanqueada por el admin: forzar cambio.
+                    // El admin blanqueó la contraseña: se obliga al usuario a establecer una nueva.
                     Usuario sesion = authService.getSesionActiva();
                     menuUsuario.forzarCambioContrasena(sesion);
                     menuUsuario.mostrar(sesion);
                 }
 
                 case EXITOSO -> {
+                    // Redirigir al menú correspondiente según el rol del usuario.
                     Usuario sesion = authService.getSesionActiva();
                     if (sesion.isAdmin()) {
                         menuAdmin.mostrar(sesion);
@@ -127,37 +141,42 @@ public class Main {
     }
 
     /**
-     * Verifica si ya existe un administrador en el sistema.
-     * Si no existe (primera ejecución), crea el administrador con credenciales por defecto.
+     * Inicializa el sistema en la primera ejecución.
      *
-     * <p>El administrador por defecto se crea con contraseña {@value #ADMIN_CONTRASENA_DEFAULT}.
-     * Se recomienda cambiarla en el primer login (aunque el sistema no lo obliga para el admin).
+     * <p>Si el archivo {@code usuarios.txt} no existe o no contiene ningún
+     * administrador, se crea el usuario administrador con las credenciales
+     * por defecto definidas en esta clase.</p>
+     *
+     * <p>En ejecuciones posteriores este método no hace nada, porque el
+     * administrador ya existe en el archivo.</p>
      *
      * @param repo repositorio de usuarios
-     * @throws IOException si ocurre un error de lectura/escritura
+     * @throws IOException si ocurre un error al crear el archivo o escribir el admin
      */
     private static void inicializarSistema(UsuarioRepository repo) throws IOException {
+        // Si ya existe un administrador, el sistema ya fue inicializado antes.
         if (repo.existeAdmin()) {
-            return; // El sistema ya fue inicializado en una ejecucion anterior.
+            return;
         }
 
-        System.out.println("[INICIO] Primera ejecucion detectada.");
-        System.out.println("[INICIO] Creando administrador por defecto...");
+        System.out.println("[INICIO] Primera ejecución detectada.");
+        System.out.println("[INICIO] Creando usuario administrador por defecto...");
 
+        // Generar salt aleatorio y calcular el hash PBKDF2 de la contraseña por defecto.
         String salt = PasswordUtil.generarSaltHex();
         String hash = PasswordUtil.hashear(ADMIN_CONTRASENA_DEFAULT, salt);
 
+        // El campo lastLogin queda vacío porque el admin aún no ha iniciado sesión.
         Usuario admin = new Usuario(ADMIN_USERNAME, hash, salt, "", true);
 
         List<Usuario> lista = new ArrayList<>();
         lista.add(admin);
         repo.guardarTodos(lista);
 
-        System.out.println("[INICIO] Administrador creado.");
-        System.out.println("[INICIO] Usuario: " + ADMIN_USERNAME);
-        System.out.println("[INICIO] Contrasena: " + ADMIN_CONTRASENA_DEFAULT);
-        System.out.println("[INICIO] Por seguridad, cambie esta contrasena a traves del");
-        System.out.println("[INICIO] menu de usuario una vez iniciada la sesion.");
+        System.out.println("[INICIO] Administrador creado exitosamente.");
+        System.out.println("[INICIO]   Usuario:    " + ADMIN_USERNAME);
+        System.out.println("[INICIO]   Contraseña: " + ADMIN_CONTRASENA_DEFAULT);
+        System.out.println("[INICIO] Se recomienda cambiar la contraseña después del primer login.");
         System.out.println();
     }
 }

@@ -9,21 +9,22 @@ import java.util.List;
 import java.util.Scanner;
 
 /**
- * Menú interactivo exclusivo del administrador.
+ * Menú interactivo del administrador.
  *
- * <p>Muestra las opciones disponibles en un bucle hasta que el administrador
- * elige cerrar sesión. Delega toda la lógica de negocio en {@link AdminService}.
+ * <p>Muestra las opciones disponibles en un bucle y delega la lógica de
+ * negocio en {@link AdminService}. El bucle continúa hasta que el
+ * administrador elige la opción de cerrar sesión.</p>
  */
 public class MenuAdmin {
 
     private final AdminService adminService;
-    private final AuthService authService;
-    private final Scanner scanner;
+    private final AuthService  authService;
+    private final Scanner      scanner;
 
     /**
      * @param adminService servicio con las operaciones del administrador
-     * @param authService  servicio de autenticación para el logout
-     * @param scanner      scanner compartido de entrada estándar
+     * @param authService  servicio de autenticación para gestionar el logout
+     * @param scanner      lector de entrada del teclado (compartido con Main)
      */
     public MenuAdmin(AdminService adminService, AuthService authService, Scanner scanner) {
         this.adminService = adminService;
@@ -32,13 +33,13 @@ public class MenuAdmin {
     }
 
     /**
-     * Muestra el menú del administrador en bucle hasta que elige salir.
+     * Muestra el panel del administrador y procesa las opciones seleccionadas.
      *
-     * @param admin usuario administrador con sesión activa
+     * @param admin usuario administrador con la sesión activa
      */
     public void mostrar(Usuario admin) {
         System.out.println("\n╔══════════════════════════════════════╗");
-        System.out.println("║     PANEL DE ADMINISTRADOR           ║");
+        System.out.println("║       PANEL DE ADMINISTRADOR         ║");
         System.out.println("╚══════════════════════════════════════╝");
         System.out.println("  Bienvenido, " + admin.getUsername());
 
@@ -51,7 +52,7 @@ public class MenuAdmin {
             System.out.println("│  [4] Blanquear contraseña           │");
             System.out.println("│  [5] Cerrar sesión                  │");
             System.out.println("└─────────────────────────────────────┘");
-            System.out.print("  Opcion: ");
+            System.out.print("  Opción: ");
 
             String opcion = scanner.nextLine().trim();
 
@@ -63,24 +64,25 @@ public class MenuAdmin {
                     case "4" -> blanquearContrasena();
                     case "5" -> {
                         authService.logout();
-                        System.out.println("\n  Sesion cerrada. Hasta luego.");
+                        System.out.println("\n  Sesión cerrada. Hasta luego.");
                         continuar = false;
                     }
-                    default  -> System.out.println("  Opcion no valida. Ingrese un numero del 1 al 5.");
+                    default -> System.out.println("  Opción no válida. Ingrese un número del 1 al 5.");
                 }
             } catch (IOException e) {
-                System.err.println("  [ERROR] Problema al acceder al archivo: " + e.getMessage());
+                System.err.println("  [ERROR] No se pudo acceder al archivo de usuarios: " + e.getMessage());
             }
         }
     }
 
     // ── Opciones del menú ────────────────────────────────────────────────────
 
+    /** Muestra todos los usuarios comunes registrados en el sistema. */
     private void listarUsuarios() throws IOException {
         List<String> usuarios = adminService.listarUsuariosComunes();
 
         if (usuarios.isEmpty()) {
-            System.out.println("\n  No hay usuarios comunes registrados.");
+            System.out.println("\n  No hay usuarios comunes registrados en el sistema.");
             return;
         }
 
@@ -90,38 +92,43 @@ public class MenuAdmin {
         }
     }
 
+    /** Solicita los datos del nuevo usuario y lo registra en el sistema. */
     private void crearUsuario() throws IOException {
         System.out.print("\n  Nombre de usuario: ");
         String username = scanner.nextLine().trim();
 
         if (username.isEmpty()) {
-            System.out.println("  El nombre de usuario no puede estar vacio.");
+            System.out.println("  El nombre de usuario no puede estar vacío.");
             return;
         }
 
+        // El carácter ":" es el separador del archivo; no puede ser parte del username.
         if (username.contains(":")) {
-            System.out.println("  El nombre de usuario no puede contener el caracter ':'.");
+            System.out.println("  El nombre de usuario no puede contener el carácter ':'.");
             return;
         }
 
-        System.out.print("  Contrasena inicial: ");
+        System.out.print("  Contraseña inicial: ");
         String contrasena = scanner.nextLine();
 
         if (contrasena.isEmpty()) {
-            System.out.println("  La contrasena inicial no puede estar vacia.");
+            System.out.println("  La contraseña inicial no puede estar vacía.");
             return;
         }
 
         boolean creado = adminService.crearUsuario(username, contrasena);
+
         if (creado) {
             System.out.println("  Usuario '" + username + "' creado exitosamente.");
         } else {
-            System.out.println("  Ya existe un usuario con ese nombre.");
+            System.out.println("  Ya existe un usuario con el nombre '" + username + "'.");
         }
     }
 
+    /** Solicita confirmación y elimina un usuario del sistema. */
     private void eliminarUsuario() throws IOException {
         List<String> usuarios = adminService.listarUsuariosComunes();
+
         if (usuarios.isEmpty()) {
             System.out.println("\n  No hay usuarios comunes para eliminar.");
             return;
@@ -130,28 +137,31 @@ public class MenuAdmin {
         System.out.print("\n  Nombre del usuario a eliminar: ");
         String username = scanner.nextLine().trim();
 
-        System.out.print("  ¿Confirmar eliminacion de '" + username + "'? (s/n): ");
+        System.out.print("  ¿Confirmar eliminación de '" + username + "'? (s/n): ");
         String confirmacion = scanner.nextLine().trim().toLowerCase();
 
         if (!confirmacion.equals("s")) {
-            System.out.println("  Operacion cancelada.");
+            System.out.println("  Operación cancelada.");
             return;
         }
 
         try {
             boolean eliminado = adminService.eliminarUsuario(username);
+
             if (eliminado) {
-                System.out.println("  Usuario '" + username + "' eliminado.");
+                System.out.println("  Usuario '" + username + "' eliminado correctamente.");
             } else {
-                System.out.println("  No se encontro un usuario con ese nombre.");
+                System.out.println("  No se encontró ningún usuario con el nombre '" + username + "'.");
             }
         } catch (IllegalArgumentException e) {
             System.out.println("  Error: " + e.getMessage());
         }
     }
 
+    /** Restablece a vacío la contraseña de un usuario para que la cambie en su próximo login. */
     private void blanquearContrasena() throws IOException {
         List<String> usuarios = adminService.listarUsuariosComunes();
+
         if (usuarios.isEmpty()) {
             System.out.println("\n  No hay usuarios comunes registrados.");
             return;
@@ -162,11 +172,12 @@ public class MenuAdmin {
 
         try {
             boolean blanqueada = adminService.blanquearContrasena(username);
+
             if (blanqueada) {
-                System.out.println("  Contrasena de '" + username + "' blanqueada.");
-                System.out.println("  El usuario debera establecer una nueva contrasena en su proximo login.");
+                System.out.println("  Contraseña de '" + username + "' restablecida a vacío.");
+                System.out.println("  El usuario deberá establecer una nueva contraseña en su próximo inicio de sesión.");
             } else {
-                System.out.println("  No se encontro un usuario con ese nombre.");
+                System.out.println("  No se encontró ningún usuario con el nombre '" + username + "'.");
             }
         } catch (IllegalArgumentException e) {
             System.out.println("  Error: " + e.getMessage());

@@ -10,20 +10,20 @@ import java.util.Scanner;
 /**
  * Menú interactivo para usuarios comunes (no administradores).
  *
- * <p>Ofrece las dos operaciones disponibles para usuarios regulares:
- * consultar el último login y cambiar la contraseña.
- * Delega la lógica de negocio en {@link UserService}.
+ * <p>Ofrece las dos operaciones disponibles para un usuario regular:
+ * consultar el último inicio de sesión y cambiar su contraseña.
+ * Toda la lógica de negocio se delega en {@link UserService}.</p>
  */
 public class MenuUsuario {
 
     private final UserService userService;
     private final AuthService authService;
-    private final Scanner scanner;
+    private final Scanner     scanner;
 
     /**
      * @param userService servicio con las operaciones del usuario común
-     * @param authService servicio de autenticación para el logout
-     * @param scanner     scanner compartido de entrada estándar
+     * @param authService servicio de autenticación para gestionar el logout
+     * @param scanner     lector de entrada del teclado (compartido con Main)
      */
     public MenuUsuario(UserService userService, AuthService authService, Scanner scanner) {
         this.userService = userService;
@@ -32,16 +32,19 @@ public class MenuUsuario {
     }
 
     /**
-     * Si la contraseña del usuario está en blanco (fue blanqueada por el admin),
-     * obliga a establecer una nueva antes de mostrar el menú principal.
+     * Obliga al usuario a establecer una nueva contraseña.
+     *
+     * <p>Se llama cuando el sistema detecta que la contraseña del usuario
+     * está en blanco, porque el administrador la reinició. El usuario no puede
+     * continuar hasta que establezca una nueva contraseña válida.</p>
      *
      * @param usuario usuario autenticado que debe cambiar su contraseña
      */
     public void forzarCambioContrasena(Usuario usuario) {
-        System.out.println("\n  ┌─────────────────────────────────────────────────┐");
-        System.out.println("  │  Tu contraseña fue restablecida por el admin.   │");
-        System.out.println("  │  Debes establecer una nueva contraseña ahora.   │");
-        System.out.println("  └─────────────────────────────────────────────────┘");
+        System.out.println("\n  ┌──────────────────────────────────────────────────┐");
+        System.out.println("  │  Tu contraseña fue restablecida por el admin.    │");
+        System.out.println("  │  Debes establecer una nueva contraseña ahora.    │");
+        System.out.println("  └──────────────────────────────────────────────────┘");
 
         while (true) {
             System.out.print("\n  Nueva contraseña: ");
@@ -51,44 +54,44 @@ public class MenuUsuario {
             String confirmacion = scanner.nextLine();
 
             if (nueva.isEmpty()) {
-                System.out.println("  La contraseña no puede estar vacia.");
+                System.out.println("  La contraseña no puede estar vacía. Inténtalo de nuevo.");
                 continue;
             }
 
             if (!nueva.equals(confirmacion)) {
-                System.out.println("  Las contraseñas no coinciden. Intentelo nuevamente.");
+                System.out.println("  Las contraseñas no coinciden. Inténtalo de nuevo.");
                 continue;
             }
 
             try {
                 userService.forzarCambioContrasena(usuario.getUsername(), nueva);
-                System.out.println("  Contraseña actualizada exitosamente.");
+                System.out.println("  Contraseña actualizada correctamente.");
                 break;
             } catch (IOException e) {
-                System.err.println("  [ERROR] No se pudo guardar la contraseña: " + e.getMessage());
+                System.err.println("  [ERROR] No se pudo guardar la nueva contraseña: " + e.getMessage());
             }
         }
     }
 
     /**
-     * Muestra el menú del usuario común en bucle hasta que elige cerrar sesión.
+     * Muestra el panel del usuario y procesa las opciones seleccionadas.
      *
-     * @param usuario usuario autenticado con sesión activa
+     * @param usuario usuario autenticado con la sesión activa
      */
     public void mostrar(Usuario usuario) {
         System.out.println("\n╔══════════════════════════════════════╗");
-        System.out.println("║     PANEL DE USUARIO                 ║");
+        System.out.println("║          PANEL DE USUARIO            ║");
         System.out.println("╚══════════════════════════════════════╝");
         System.out.println("  Bienvenido, " + usuario.getUsername());
 
         boolean continuar = true;
         while (continuar) {
             System.out.println("\n┌─────────────────────────────────────┐");
-            System.out.println("│  [1] Ver ultimo login               │");
-            System.out.println("│  [2] Cambiar contrasena             │");
-            System.out.println("│  [3] Cerrar sesion                  │");
+            System.out.println("│  [1] Ver último inicio de sesión    │");
+            System.out.println("│  [2] Cambiar contraseña             │");
+            System.out.println("│  [3] Cerrar sesión                  │");
             System.out.println("└─────────────────────────────────────┘");
-            System.out.print("  Opcion: ");
+            System.out.print("  Opción: ");
 
             String opcion = scanner.nextLine().trim();
 
@@ -98,36 +101,38 @@ public class MenuUsuario {
                     case "2" -> cambiarContrasena(usuario);
                     case "3" -> {
                         authService.logout();
-                        System.out.println("\n  Sesion cerrada. Hasta luego.");
+                        System.out.println("\n  Sesión cerrada. Hasta luego.");
                         continuar = false;
                     }
-                    default -> System.out.println("  Opcion no valida. Ingrese 1, 2 o 3.");
+                    default -> System.out.println("  Opción no válida. Ingrese 1, 2 o 3.");
                 }
             } catch (IOException e) {
-                System.err.println("  [ERROR] Problema al acceder al archivo: " + e.getMessage());
+                System.err.println("  [ERROR] No se pudo acceder al archivo de usuarios: " + e.getMessage());
             }
         }
     }
 
     // ── Opciones del menú ────────────────────────────────────────────────────
 
+    /** Muestra la fecha y hora del último inicio de sesión exitoso. */
     private void verUltimoLogin(Usuario usuario) throws IOException {
         String lastLogin = userService.consultarUltimoLogin(usuario.getUsername());
-        System.out.println("\n  Ultimo login: " + lastLogin);
+        System.out.println("\n  Último inicio de sesión: " + lastLogin);
     }
 
+    /** Solicita la contraseña actual y la nueva, y realiza el cambio si todo es correcto. */
     private void cambiarContrasena(Usuario usuario) throws IOException {
-        System.out.print("\n  Contrasena actual: ");
+        System.out.print("\n  Contraseña actual: ");
         String actual = scanner.nextLine();
 
-        System.out.print("  Nueva contrasena: ");
+        System.out.print("  Nueva contraseña: ");
         String nueva = scanner.nextLine();
 
-        System.out.print("  Confirmar nueva contrasena: ");
+        System.out.print("  Confirmar nueva contraseña: ");
         String confirmacion = scanner.nextLine();
 
         if (!nueva.equals(confirmacion)) {
-            System.out.println("  Las contrasenas no coinciden. Operacion cancelada.");
+            System.out.println("  Las contraseñas no coinciden. Operación cancelada.");
             return;
         }
 
@@ -136,13 +141,13 @@ public class MenuUsuario {
 
         switch (resultado) {
             case EXITOSO ->
-                System.out.println("  Contrasena cambiada exitosamente.");
+                    System.out.println("  Contraseña cambiada exitosamente.");
             case CONTRASENA_ACTUAL_INCORRECTA ->
-                System.out.println("  La contrasena actual es incorrecta.");
+                    System.out.println("  La contraseña actual ingresada es incorrecta.");
             case CONTRASENA_NUEVA_INVALIDA ->
-                System.out.println("  La nueva contrasena no puede estar vacia.");
+                    System.out.println("  La nueva contraseña no puede estar vacía.");
             case USUARIO_NO_ENCONTRADO ->
-                System.out.println("  Error interno: usuario no encontrado.");
+                    System.out.println("  Error interno: no se encontró el usuario en el sistema.");
         }
     }
 }

@@ -95,16 +95,19 @@ INFORME.md                     Informe del proyecto
 
 ## Formato del archivo usuarios.txt
 
-Cada línea representa un usuario con sus campos separados por `:`:
+Cada línea representa un usuario con sus campos separados por `|`:
 
 ```
-username:hashHex:saltHex:lastLogin:isAdmin
+username|hashHex|saltHex|lastLogin|isAdmin
 ```
+
+Se usa `|` y no `:` porque el campo `lastLogin` contiene `:` en la hora (ej. `14:30:00`),
+lo que causaría conflicto si el separador fuera el mismo carácter.
 
 Ejemplo real:
 ```
-admin:4e4420ba753f...:e36098ebac08...:2026-06-08 14:26:24:true
-juan:9f2a1bd8c3e1...:a7f209dc4b12...:2026-06-07 09:15:00:false
+admin|4e4420ba753f...|e36098ebac08...|2026-06-08 14:26:24|true
+juan|9f2a1bd8c3e1...|a7f209dc4b12...|2026-06-07 09:15:00|false
 ```
 
 Las contraseñas **nunca** se almacenan en texto plano.
