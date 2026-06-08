@@ -1,5 +1,12 @@
 # Sistema de Login Seguro — PBKDF2WithHmacSHA256
 
+**Integrantes:**
+- Simon Reyes — A00400880
+- Dario Marquinez — A00401286
+- Sebastian Jimenez — A00401374
+
+---
+
 Sistema de autenticación de consola en Java que aplica criptografía moderna para el
 almacenamiento seguro de contraseñas mediante el algoritmo **PBKDF2WithHmacSHA256**
 con salt aleatorio, usando exclusivamente la API criptográfica estándar del JDK.

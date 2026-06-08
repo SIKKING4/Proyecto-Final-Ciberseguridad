@@ -5,6 +5,11 @@
 **Tecnología:** Java (API Criptográfica estándar — `javax.crypto`)  
 **Algoritmo principal:** PBKDF2WithHmacSHA256 con salt aleatorio  
 
+**Integrantes:**
+- Simon Reyes — A00400880
+- Dario Marquinez — A00401286
+- Sebastian Jimenez — A00401374
+
 ---
 
 ## 1. Introducción
