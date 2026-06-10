@@ -46,6 +46,12 @@ public class LoginServer {
     private static final String ADMIN_USERNAME   = "admin";
     private static final String ADMIN_PASSWORD   = "Admin123";
 
+    /** Usuarios de demo que se crean automáticamente para facilitar las pruebas. */
+    private static final String[][] USUARIOS_DEMO = {
+        { "juan",  "Clave123" },
+        { "maria", "Clave456" },
+    };
+
     public static void main(String[] args) throws Exception {
         UsuarioRepository repo = new UsuarioRepository(ARCHIVO_USUARIOS);
         inicializarSistema(repo);
@@ -73,16 +79,36 @@ public class LoginServer {
      * Crea el administrador por defecto si el sistema se está ejecutando por primera vez.
      */
     private static void inicializarSistema(UsuarioRepository repo) throws IOException {
-        if (repo.existeAdmin()) return;
+        List<Usuario> lista = repo.cargarTodos();
+        boolean cambios = false;
 
-        System.out.println("[INICIO] Primera ejecución — creando administrador por defecto...");
-        String salt = PasswordUtil.generarSaltHex();
-        String hash = PasswordUtil.hashear(ADMIN_PASSWORD, salt);
-        Usuario admin = new Usuario(ADMIN_USERNAME, hash, salt, "", true);
-        List<Usuario> lista = new ArrayList<>();
-        lista.add(admin);
-        repo.guardarTodos(lista);
-        System.out.println("[INICIO] Administrador creado: " + ADMIN_USERNAME + " / " + ADMIN_PASSWORD);
+        // Crear el administrador si no existe
+        boolean tieneAdmin = lista.stream().anyMatch(Usuario::isAdmin);
+        if (!tieneAdmin) {
+            System.out.println("[INICIO] Creando administrador por defecto...");
+            String salt  = PasswordUtil.generarSaltHex();
+            String hash  = PasswordUtil.hashear(ADMIN_PASSWORD, salt);
+            lista.add(new Usuario(ADMIN_USERNAME, hash, salt, "", true));
+            cambios = true;
+        }
+
+        // Crear usuarios de demo si no existen
+        for (String[] demo : USUARIOS_DEMO) {
+            String nombre = demo[0];
+            boolean existe = lista.stream().anyMatch(u -> u.getUsername().equals(nombre));
+            if (!existe) {
+                System.out.println("[INICIO] Creando usuario de demo: " + nombre);
+                String salt = PasswordUtil.generarSaltHex();
+                String hash = PasswordUtil.hashear(demo[1], salt);
+                lista.add(new Usuario(nombre, hash, salt, "", false));
+                cambios = true;
+            }
+        }
+
+        if (cambios) {
+            repo.guardarTodos(lista);
+            System.out.println("[INICIO] Sistema inicializado correctamente.");
+        }
     }
 
     // ── Handler para servir el frontend ──────────────────────────────────────

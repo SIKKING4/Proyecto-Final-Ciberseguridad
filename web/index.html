@@ -38,7 +38,10 @@
       min-height: 100vh;
       align-items: center;
       justify-content: center;
+      gap: 2rem;
       background: radial-gradient(ellipse at 60% 30%, #0d2233 0%, var(--bg) 70%);
+      flex-wrap: wrap;
+      padding: 2rem 1rem;
     }
 
     .login-box {
@@ -49,6 +52,61 @@
       width: 100%;
       max-width: 380px;
       box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    }
+
+    /* Panel de credenciales de demo */
+    .demo-creds {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.6rem 1.8rem;
+      width: 100%;
+      max-width: 300px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+    }
+    .demo-creds h3 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 1.1rem;
+    }
+    .cred-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .cred-card:hover { border-color: var(--cyan); }
+    .cred-card:last-child { margin-bottom: 0; }
+    .cred-role {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.5rem;
+    }
+    .cred-role.admin { color: var(--orange); }
+    .cred-role.user  { color: var(--cyan); }
+    .cred-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+      margin-bottom: 0.25rem;
+    }
+    .cred-row:last-child { margin-bottom: 0; }
+    .cred-label { color: var(--gray); }
+    .cred-value { color: var(--white); font-family: Consolas, monospace; font-weight: 600; }
+    .cred-hint {
+      font-size: 0.73rem;
+      color: var(--gray);
+      margin-top: 1rem;
+      text-align: center;
+      font-style: italic;
     }
 
     .login-logo {
@@ -351,6 +409,50 @@
 <!-- PANTALLA 1: LOGIN                                     -->
 <!-- ══════════════════════════════════════════════════════ -->
 <div id="screen-login" class="screen active">
+
+  <!-- Panel de credenciales de demo -->
+  <div class="demo-creds">
+    <h3>🔑 Credenciales de prueba</h3>
+
+    <div class="cred-card" onclick="fillLogin('admin','Admin123')">
+      <div class="cred-role admin">ADMINISTRADOR</div>
+      <div class="cred-row">
+        <span class="cred-label">Usuario</span>
+        <span class="cred-value">admin</span>
+      </div>
+      <div class="cred-row">
+        <span class="cred-label">Contraseña</span>
+        <span class="cred-value">Admin123</span>
+      </div>
+    </div>
+
+    <div class="cred-card" onclick="fillLogin('juan','Clave123')">
+      <div class="cred-role user">USUARIO COMÚN</div>
+      <div class="cred-row">
+        <span class="cred-label">Usuario</span>
+        <span class="cred-value">juan</span>
+      </div>
+      <div class="cred-row">
+        <span class="cred-label">Contraseña</span>
+        <span class="cred-value">Clave123</span>
+      </div>
+    </div>
+
+    <div class="cred-card" onclick="fillLogin('maria','Clave456')">
+      <div class="cred-role user">USUARIO COMÚN</div>
+      <div class="cred-row">
+        <span class="cred-label">Usuario</span>
+        <span class="cred-value">maria</span>
+      </div>
+      <div class="cred-row">
+        <span class="cred-label">Contraseña</span>
+        <span class="cred-value">Clave456</span>
+      </div>
+    </div>
+
+    <p class="cred-hint">Haz clic en una tarjeta para autocompletar el formulario</p>
+  </div>
+
   <div class="login-box">
     <div class="login-logo">
       <div class="lock-icon">🔐</div>
@@ -527,6 +629,19 @@
 <div id="toast" class="toast"></div>
 
 <script>
+// ══════════════════════════════════════════════════════════════
+// Autocompletar login desde panel de credenciales
+// ══════════════════════════════════════════════════════════════
+function fillLogin(username, password) {
+  document.getElementById('login-username').value = username;
+  document.getElementById('login-password').value = password;
+  document.getElementById('login-error').classList.remove('show');
+  // Resaltar el campo de contraseña brevemente para indicar que se rellenó
+  const input = document.getElementById('login-password');
+  input.style.borderColor = 'var(--cyan)';
+  setTimeout(() => input.style.borderColor = '', 800);
+}
+
 // ══════════════════════════════════════════════════════════════
 // Estado de la aplicación
 // ══════════════════════════════════════════════════════════════
