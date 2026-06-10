@@ -816,7 +816,7 @@ function buildSidebar() {
   sidebar.innerHTML = `<div class="sidebar-title">MENÚ</div>` +
     items.map(item => `
       <div class="nav-item" data-panel="${item.panel}"
-           onclick="navigateTo('${item.panel}', ${item.action ? item.action.name : null})">
+           onclick="navigateTo('${item.panel}', '${item.action ? item.action.name : null}')">
         <span class="icon">${item.icon}</span>
         <span>${item.label}</span>
       </div>
