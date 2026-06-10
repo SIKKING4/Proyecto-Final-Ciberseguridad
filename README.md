@@ -7,9 +7,10 @@
 
 ---
 
-Sistema de autenticación de consola en Java que aplica criptografía moderna para el
-almacenamiento seguro de contraseñas mediante el algoritmo **PBKDF2WithHmacSHA256**
-con salt aleatorio, usando exclusivamente la API criptográfica estándar del JDK.
+Sistema de autenticación en Java que aplica criptografía moderna para el almacenamiento
+seguro de contraseñas mediante el algoritmo **PBKDF2WithHmacSHA256** con salt aleatorio,
+usando exclusivamente la API criptográfica estándar del JDK. Cuenta con dos modos de uso:
+una **interfaz web** con frontend en el navegador y una **interfaz de consola** clásica.
 
 ---
 
@@ -42,18 +43,54 @@ find src -name "*.java" | xargs javac -encoding UTF-8 -d out
 
 ---
 
-## Ejecución
+## Modo 1 — Interfaz web (recomendado para demostración)
+
+Inicia un servidor HTTP en el puerto 8080 que sirve un frontend completo en el navegador.
+
+```
+java -cp out server.LoginServer
+```
+
+Luego abrir en el navegador: **http://localhost:8080**
+
+En la primera ejecución el sistema crea automáticamente los siguientes usuarios:
+
+| Rol | Usuario | Contraseña |
+|-----|---------|------------|
+| Administrador | `admin` | `Admin123` |
+| Usuario común | `juan` | `Clave123` |
+| Usuario común | `maria` | `Clave456` |
+
+Para detener el servidor: `Ctrl + C` en la terminal.
+
+### Funcionalidades del panel web
+
+**Administrador:**
+- Ver lista de usuarios registrados
+- Crear nuevos usuarios
+- Eliminar un usuario
+- Blanquear la contraseña de un usuario
+
+**Usuario común:**
+- Ver fecha y hora del último inicio de sesión
+- Cambiar su propia contraseña
+- Cambio forzado de contraseña si el admin la restableció
+
+---
+
+## Modo 2 — Interfaz de consola
+
+Versión original interactiva por línea de comandos.
 
 ```
 java -cp out Main
 ```
 
-El archivo `usuarios.txt` se crea automáticamente en el directorio donde se ejecuta
-el programa. En la primera ejecución se crea el administrador por defecto:
+En la primera ejecución crea el administrador por defecto:
 
-| Campo      | Valor      |
-|------------|------------|
-| Usuario    | `admin`    |
+| Campo | Valor |
+|-------|-------|
+| Usuario | `admin` |
 | Contraseña | `Admin123` |
 
 ---
@@ -62,41 +99,47 @@ el programa. En la primera ejecución se crea el administrador por defecto:
 
 ```
 src/
-  Main.java                    Punto de entrada, inicialización del sistema
+  Main.java                        Punto de entrada de la versión consola
   model/
-    Usuario.java               Entidad de usuario (username, hash, salt, lastLogin, isAdmin)
+    Usuario.java                   Entidad de usuario (username, hash, salt, lastLogin, isAdmin)
   crypto/
-    PasswordUtil.java          Lógica criptográfica: PBKDF2, salt, verificación
+    PasswordUtil.java              Lógica criptográfica: PBKDF2, salt, verificación
   storage/
-    UsuarioRepository.java     Persistencia en archivo usuarios.txt
+    UsuarioRepository.java         Persistencia en archivo usuarios.txt
   service/
-    AuthService.java           Autenticación y gestión de sesión
-    AdminService.java          Operaciones del administrador
-    UserService.java           Operaciones del usuario común
+    AuthService.java               Autenticación y gestión de sesión
+    AdminService.java              Operaciones del administrador
+    UserService.java               Operaciones del usuario común
   ui/
-    MenuAdmin.java             Menú interactivo del administrador
-    MenuUsuario.java           Menú interactivo del usuario común
-usuarios.txt                   Archivo de persistencia (generado en ejecución)
-INFORME.md                     Informe del proyecto
+    MenuAdmin.java                 Menú interactivo del administrador (consola)
+    MenuUsuario.java               Menú interactivo del usuario común (consola)
+  server/
+    LoginServer.java               Servidor HTTP — punto de entrada del modo web
+    ApiHandler.java                Maneja todas las rutas de la API REST (/api/*)
+    SessionManager.java            Gestión de sesiones con tokens UUID en memoria
+web/
+  index.html                       Frontend completo (HTML + CSS + JS vanilla)
+usuarios.txt                       Archivo de persistencia (generado en ejecución)
+INFORME.md                         Informe del proyecto
 ```
 
 ---
 
-## Funcionalidades
+## API REST (modo web)
 
-### Administrador
-| Opción | Descripción |
-|--------|-------------|
-| Listar usuarios | Muestra todos los usuarios comunes registrados |
-| Crear usuario | Crea un nuevo usuario con contraseña inicial |
-| Eliminar usuario | Elimina un usuario del sistema permanentemente |
-| Blanquear contraseña | Establece la contraseña vacía; el usuario deberá cambiarla en su próximo login |
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| POST | `/api/login` | Autenticarse — devuelve token de sesión |
+| POST | `/api/logout` | Cerrar sesión |
+| GET | `/api/admin/users` | Listar usuarios comunes |
+| POST | `/api/admin/users` | Crear usuario |
+| DELETE | `/api/admin/users?username=...` | Eliminar usuario |
+| POST | `/api/admin/reset` | Blanquear contraseña |
+| GET | `/api/user/lastlogin` | Ver último login |
+| POST | `/api/user/password` | Cambiar contraseña |
+| POST | `/api/user/forcepassword` | Cambio forzado de contraseña |
 
-### Usuario común
-| Opción | Descripción |
-|--------|-------------|
-| Ver último login | Muestra la fecha y hora del último inicio de sesión exitoso |
-| Cambiar contraseña | Cambia la contraseña previa verificación de la contraseña actual |
+Las rutas protegidas requieren la cabecera `X-Session-Token` con el token obtenido al hacer login.
 
 ---
 
