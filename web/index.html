@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Login Seguro — PBKDF2</title>
+  <style>
+    /* ── Reset y variables ───────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --card:     #161b22;
+      --border:   #30363d;
+      --cyan:     #00d4ff;
+      --cyan-dim: #0099bb;
+      --green:    #3fb950;
+      --orange:   #f78166;
+      --red:      #da3633;
+      --white:    #e6edf3;
+      --gray:     #8b949e;
+      --purple:   #b48eff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Pantallas ───────────────────────────────────────────────────────── */
+    .screen { display: none; }
+    .screen.active { display: flex; }
+
+    /* ── PANTALLA DE LOGIN ───────────────────────────────────────────────── */
+    #screen-login {
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at 60% 30%, #0d2233 0%, var(--bg) 70%);
+    }
+
+    .login-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    }
+
+    .login-logo {
+      text-align: center;
+      margin-bottom: 1.8rem;
+    }
+    .login-logo .lock-icon {
+      width: 52px; height: 52px;
+      background: linear-gradient(135deg, var(--cyan-dim), var(--cyan));
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      margin-bottom: 0.8rem;
+    }
+    .login-logo h1 { font-size: 1.2rem; font-weight: 700; color: var(--white); }
+    .login-logo p  { font-size: 0.78rem; color: var(--gray); margin-top: 0.2rem; }
+
+    .form-group { margin-bottom: 1rem; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--gray);
+      margin-bottom: 0.4rem;
+      font-weight: 500;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 0.65rem 0.9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--white);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus { border-color: var(--cyan); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.65rem 1.2rem;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:hover   { opacity: 0.88; }
+    .btn:active  { transform: scale(0.97); }
+    .btn-primary { background: var(--cyan); color: #0d1117; width: 100%; }
+    .btn-danger  { background: var(--red);  color: #fff; }
+    .btn-orange  { background: var(--orange); color: #0d1117; }
+    .btn-gray    { background: var(--border); color: var(--white); }
+    .btn-sm      { padding: 0.4rem 0.85rem; font-size: 0.82rem; }
+
+    .error-msg {
+      background: rgba(218,54,51,0.15);
+      border: 1px solid var(--red);
+      border-radius: 8px;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.83rem;
+      color: #ff7b79;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .error-msg.show { display: block; }
+
+    /* ── LAYOUT PRINCIPAL (después del login) ───────────────────────────── */
+    #screen-app {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .app-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .header-logo { font-size: 0.85rem; font-weight: 700; color: var(--cyan); letter-spacing: 1px; }
+    .header-sep  { flex: 1; }
+    .header-user {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.87rem;
+      color: var(--gray);
+    }
+    .header-user .username { color: var(--white); font-weight: 600; }
+    .role-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.15rem 0.55rem;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+    .role-badge.admin { background: rgba(247,129,102,0.18); color: var(--orange); border: 1px solid var(--orange); }
+    .role-badge.user  { background: rgba(0,212,255,0.12);  color: var(--cyan);   border: 1px solid var(--cyan); }
+
+    /* Layout de contenido */
+    .app-body {
+      display: flex;
+      flex: 1;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      padding: 1.2rem 0;
+      flex-shrink: 0;
+    }
+    .sidebar-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--gray);
+      letter-spacing: 1.5px;
+      padding: 0 1.2rem 0.6rem;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.65rem 1.2rem;
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--gray);
+      transition: background 0.15s, color 0.15s;
+      border-left: 3px solid transparent;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--white); }
+    .nav-item.active {
+      background: rgba(0,212,255,0.08);
+      color: var(--cyan);
+      border-left-color: var(--cyan);
+    }
+    .nav-item .icon { font-size: 1rem; width: 20px; text-align: center; }
+
+    /* Área de contenido principal */
+    .main-content {
+      flex: 1;
+      padding: 2rem 2.5rem;
+      overflow-y: auto;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .panel-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+    .panel-subtitle {
+      font-size: 0.85rem;
+      color: var(--gray);
+      margin-bottom: 1.8rem;
+    }
+
+    /* Tarjetas de contenido */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.4rem 1.6rem;
+      margin-bottom: 1.2rem;
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--gray);
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Lista de usuarios */
+    .user-list { list-style: none; }
+    .user-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .user-item:last-child { border-bottom: none; }
+    .user-item-name {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      font-size: 0.93rem;
+    }
+    .user-avatar {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--cyan-dim), var(--purple));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0d1117;
+    }
+    .user-actions { display: flex; gap: 0.5rem; }
+    .empty-state {
+      text-align: center;
+      color: var(--gray);
+      padding: 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    /* Formularios inline */
+    .inline-form { display: flex; gap: 0.7rem; align-items: flex-end; flex-wrap: wrap; }
+    .inline-form .form-group { margin-bottom: 0; flex: 1; min-width: 140px; }
+
+    /* Toast de notificación */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--card);
+      border: 1px solid var(--green);
+      color: var(--green);
+      padding: 0.75rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.87rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 100;
+      max-width: 320px;
+    }
+    .toast.error  { border-color: var(--red); color: #ff7b79; }
+    .toast.show   { opacity: 1; transform: translateY(0); }
+
+    /* Info card (último login, etc.) */
+    .info-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--cyan);
+      margin: 0.4rem 0 0.2rem;
+    }
+    .info-label { font-size: 0.82rem; color: var(--gray); }
+
+    /* Pantalla de cambio forzado */
+    #screen-force {
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at 50% 50%, #1a1200 0%, var(--bg) 70%);
+      flex-direction: column;
+    }
+    .force-box {
+      background: var(--card);
+      border: 1px solid var(--orange);
+      border-radius: 12px;
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.6);
+    }
+    .force-box h2 { font-size: 1.1rem; color: var(--orange); margin-bottom: 0.5rem; }
+    .force-box p  { font-size: 0.87rem; color: var(--gray); margin-bottom: 1.5rem; }
+
+    /* Spinner de carga */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(0,212,255,0.3);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .sidebar { width: 56px; }
+      .sidebar-title, .nav-item span:not(.icon) { display: none; }
+      .nav-item { justify-content: center; padding: 0.9rem; }
+      .main-content { padding: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PANTALLA 1: LOGIN                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="lock-icon">🔐</div>
+      <h1>Sistema de Login Seguro</h1>
+      <p>PBKDF2WithHmacSHA256 · Salt aleatorio</p>
+    </div>
+
+    <div id="login-error" class="error-msg"></div>
+
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label for="login-username">Usuario</label>
+        <input id="login-username" type="text" placeholder="Nombre de usuario"
+               autocomplete="username" required autofocus />
+      </div>
+      <div class="form-group">
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" type="password" placeholder="Contraseña"
+               autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="btn btn-primary" id="login-btn">
+        Iniciar sesión
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PANTALLA 2: CAMBIO FORZADO DE CONTRASEÑA             -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="screen-force" class="screen">
+  <div class="force-box">
+    <h2>⚠️ Contraseña restablecida</h2>
+    <p>
+      El administrador restableció tu contraseña. Debes establecer
+      una nueva antes de continuar.
+    </p>
+    <div id="force-error" class="error-msg"></div>
+    <form onsubmit="handleForceChange(event)">
+      <div class="form-group">
+        <label>Nueva contraseña</label>
+        <input id="force-new" type="password" placeholder="Nueva contraseña" required />
+      </div>
+      <div class="form-group">
+        <label>Confirmar contraseña</label>
+        <input id="force-confirm" type="password" placeholder="Confirmar contraseña" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Guardar contraseña</button>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- PANTALLA 3: APLICACIÓN PRINCIPAL                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div id="screen-app" class="screen">
+
+  <!-- Header -->
+  <header class="app-header">
+    <span class="header-logo">🔐 LOGIN SEGURO</span>
+    <div class="header-sep"></div>
+    <div class="header-user">
+      <span class="username" id="header-username"></span>
+      <span class="role-badge" id="header-role"></span>
+      <button class="btn btn-gray btn-sm" onclick="handleLogout()">Salir</button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar"></nav>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+
+      <!-- ── Panel: Listar usuarios ───────────────────────── -->
+      <div id="panel-list" class="panel">
+        <div class="panel-title">Usuarios registrados</div>
+        <div class="panel-subtitle">Lista de todos los usuarios comunes del sistema.</div>
+        <div class="card">
+          <div class="card-title">Usuarios</div>
+          <ul class="user-list" id="user-list-content">
+            <li class="empty-state">Cargando...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ── Panel: Crear usuario ─────────────────────────── -->
+      <div id="panel-create" class="panel">
+        <div class="panel-title">Crear usuario</div>
+        <div class="panel-subtitle">Agrega un nuevo usuario común al sistema.</div>
+        <div class="card">
+          <div class="card-title">Datos del nuevo usuario</div>
+          <form onsubmit="handleCreateUser(event)">
+            <div class="inline-form">
+              <div class="form-group">
+                <label>Nombre de usuario</label>
+                <input id="create-username" type="text" placeholder="nombre_usuario" required />
+              </div>
+              <div class="form-group">
+                <label>Contraseña inicial</label>
+                <input id="create-password" type="password" placeholder="Contraseña" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Crear usuario</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── Panel: Eliminar usuario ──────────────────────── -->
+      <div id="panel-delete" class="panel">
+        <div class="panel-title">Eliminar usuario</div>
+        <div class="panel-subtitle">Selecciona el usuario que deseas eliminar permanentemente.</div>
+        <div class="card">
+          <div class="card-title">Seleccionar usuario</div>
+          <ul class="user-list" id="delete-list-content">
+            <li class="empty-state">Cargando...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ── Panel: Blanquear contraseña ─────────────────── -->
+      <div id="panel-reset" class="panel">
+        <div class="panel-title">Blanquear contraseña</div>
+        <div class="panel-subtitle">El usuario deberá establecer una nueva contraseña en su próximo login.</div>
+        <div class="card">
+          <div class="card-title">Seleccionar usuario</div>
+          <ul class="user-list" id="reset-list-content">
+            <li class="empty-state">Cargando...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ── Panel: Último login (usuario común) ──────────── -->
+      <div id="panel-lastlogin" class="panel">
+        <div class="panel-title">Mi último inicio de sesión</div>
+        <div class="panel-subtitle">Fecha y hora de tu acceso más reciente al sistema.</div>
+        <div class="card">
+          <div class="card-title">Registro de acceso</div>
+          <div class="info-label">Último login registrado</div>
+          <div class="info-value" id="last-login-value">—</div>
+        </div>
+      </div>
+
+      <!-- ── Panel: Cambiar contraseña (usuario común) ────── -->
+      <div id="panel-changepass" class="panel">
+        <div class="panel-title">Cambiar contraseña</div>
+        <div class="panel-subtitle">Actualiza tu contraseña. Se generará un nuevo salt automáticamente.</div>
+        <div class="card" style="max-width: 420px;">
+          <div class="card-title">Nueva contraseña</div>
+          <form onsubmit="handleChangePassword(event)">
+            <div class="form-group">
+              <label>Contraseña actual</label>
+              <input id="cp-current" type="password" placeholder="Contraseña actual" required />
+            </div>
+            <div class="form-group">
+              <label>Nueva contraseña</label>
+              <input id="cp-new" type="password" placeholder="Nueva contraseña" required />
+            </div>
+            <div class="form-group">
+              <label>Confirmar nueva contraseña</label>
+              <input id="cp-confirm" type="password" placeholder="Confirmar" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Cambiar contraseña</button>
+          </form>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast de notificación -->
+<div id="toast" class="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// Estado de la aplicación
+// ══════════════════════════════════════════════════════════════
+const state = {
+  token:    null,
+  role:     null,
+  username: null,
+};
+
+// ══════════════════════════════════════════════════════════════
+// Utilidades de UI
+// ══════════════════════════════════════════════════════════════
+
+/** Muestra una pantalla y oculta las demás. */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+
+/** Muestra un panel del área principal y oculta los demás. */
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navItem = document.querySelector(`.nav-item[data-panel="${id}"]`);
+  if (navItem) navItem.classList.add('active');
+}
+
+/** Muestra una notificación flotante temporal. */
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isError ? ' error' : '') + ' show';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════════════════════
+// API — llamadas al servidor Java
+// ══════════════════════════════════════════════════════════════
+
+/** Petición genérica a la API con manejo de errores. */
+async function api(method, path, body = null) {
+  const opts = {
+    method,
+    headers: { 'X-Session-Token': state.token || '' },
+  };
+  if (body) {
+    opts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    opts.body = new URLSearchParams(body).toString();
+  }
+  const res  = await fetch('/api' + path, opts);
+  const data = await res.json();
+  return { ok: res.ok, status: res.status, data };
+}
+
+// ══════════════════════════════════════════════════════════════
+// Autenticación
+// ══════════════════════════════════════════════════════════════
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn      = document.getElementById('login-btn');
+  const errEl    = document.getElementById('login-error');
+  const username = document.getElementById('login-username').value;
+  const password = document.getElementById('login-password').value;
+
+  btn.innerHTML = '<span class="spinner"></span>';
+  btn.disabled  = true;
+  errEl.classList.remove('show');
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ username, password }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      errEl.textContent = data.error || 'Error al iniciar sesión';
+      errEl.classList.add('show');
+      return;
+    }
+
+    // Guardar sesión
+    state.token    = data.token;
+    state.role     = data.role;
+    state.username = data.username;
+
+    if (data.mustChange) {
+      showScreen('force');
+    } else {
+      initApp();
+    }
+  } catch {
+    errEl.textContent = 'No se pudo conectar con el servidor.';
+    errEl.classList.add('show');
+  } finally {
+    btn.textContent = 'Iniciar sesión';
+    btn.disabled    = false;
+  }
+}
+
+async function handleLogout() {
+  await api('POST', '/logout');
+  state.token = state.role = state.username = null;
+  document.getElementById('login-username').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').classList.remove('show');
+  showScreen('login');
+}
+
+// ══════════════════════════════════════════════════════════════
+// Cambio forzado de contraseña
+// ══════════════════════════════════════════════════════════════
+
+async function handleForceChange(e) {
+  e.preventDefault();
+  const errEl   = document.getElementById('force-error');
+  const newPass = document.getElementById('force-new').value;
+  const confirm = document.getElementById('force-confirm').value;
+
+  errEl.classList.remove('show');
+
+  if (newPass !== confirm) {
+    errEl.textContent = 'Las contraseñas no coinciden.';
+    errEl.classList.add('show');
+    return;
+  }
+
+  const { ok, data } = await api('POST', '/user/forcepassword', { newpass: newPass });
+  if (ok) {
+    toast('Contraseña actualizada correctamente ✓');
+    initApp();
+  } else {
+    errEl.textContent = data.error || 'Error al cambiar la contraseña.';
+    errEl.classList.add('show');
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// Inicialización de la app (post-login)
+// ══════════════════════════════════════════════════════════════
+
+function initApp() {
+  // Header
+  document.getElementById('header-username').textContent = state.username;
+  const badge = document.getElementById('header-role');
+  badge.textContent = state.role === 'admin' ? 'Administrador' : 'Usuario';
+  badge.className   = 'role-badge ' + state.role;
+
+  // Construir sidebar según el rol
+  buildSidebar();
+
+  showScreen('app');
+
+  // Mostrar el primer panel por defecto
+  if (state.role === 'admin') {
+    loadUserList();
+    showPanel('list');
+  } else {
+    loadLastLogin();
+    showPanel('lastlogin');
+  }
+}
+
+function buildSidebar() {
+  const sidebar = document.getElementById('sidebar');
+
+  const adminItems = [
+    { icon: '👥', label: 'Usuarios',          panel: 'list',   action: loadUserList },
+    { icon: '➕', label: 'Crear usuario',      panel: 'create', action: null },
+    { icon: '🗑️', label: 'Eliminar usuario',   panel: 'delete', action: loadDeleteList },
+    { icon: '🔑', label: 'Blanquear clave',    panel: 'reset',  action: loadResetList },
+  ];
+  const userItems = [
+    { icon: '🕐', label: 'Último login',       panel: 'lastlogin',  action: loadLastLogin },
+    { icon: '🔒', label: 'Cambiar contraseña', panel: 'changepass', action: null },
+  ];
+
+  const items = state.role === 'admin' ? adminItems : userItems;
+
+  sidebar.innerHTML = `<div class="sidebar-title">MENÚ</div>` +
+    items.map(item => `
+      <div class="nav-item" data-panel="${item.panel}"
+           onclick="navigateTo('${item.panel}', ${item.action ? item.action.name : null})">
+        <span class="icon">${item.icon}</span>
+        <span>${item.label}</span>
+      </div>
+    `).join('');
+}
+
+function navigateTo(panel, actionName) {
+  showPanel(panel);
+  const actions = { loadUserList, loadDeleteList, loadResetList, loadLastLogin };
+  if (actionName && actions[actionName]) actions[actionName]();
+}
+
+// ══════════════════════════════════════════════════════════════
+// Operaciones del ADMINISTRADOR
+// ══════════════════════════════════════════════════════════════
+
+async function loadUserList() {
+  const { ok, data } = await api('GET', '/admin/users');
+  const el = document.getElementById('user-list-content');
+
+  if (!ok || !data.length) {
+    el.innerHTML = '<li class="empty-state">No hay usuarios comunes registrados.</li>';
+    return;
+  }
+
+  el.innerHTML = data.map(u => `
+    <li class="user-item">
+      <div class="user-item-name">
+        <div class="user-avatar">${u[0].toUpperCase()}</div>
+        ${u}
+      </div>
+    </li>
+  `).join('');
+}
+
+async function handleCreateUser(e) {
+  e.preventDefault();
+  const username = document.getElementById('create-username').value.trim();
+  const password = document.getElementById('create-password').value;
+
+  const { ok, data } = await api('POST', '/admin/users', { username, password });
+  if (ok) {
+    toast('Usuario "' + username + '" creado correctamente ✓');
+    document.getElementById('create-username').value = '';
+    document.getElementById('create-password').value = '';
+  } else {
+    toast(data.error || 'Error al crear usuario', true);
+  }
+}
+
+async function loadDeleteList() {
+  const { ok, data } = await api('GET', '/admin/users');
+  const el = document.getElementById('delete-list-content');
+
+  if (!ok || !data.length) {
+    el.innerHTML = '<li class="empty-state">No hay usuarios comunes para eliminar.</li>';
+    return;
+  }
+
+  el.innerHTML = data.map(u => `
+    <li class="user-item">
+      <div class="user-item-name">
+        <div class="user-avatar">${u[0].toUpperCase()}</div>
+        ${u}
+      </div>
+      <div class="user-actions">
+        <button class="btn btn-danger btn-sm"
+                onclick="confirmDelete('${u}')">Eliminar</button>
+      </div>
+    </li>
+  `).join('');
+}
+
+async function confirmDelete(username) {
+  if (!confirm('¿Eliminar al usuario "' + username + '"? Esta acción no se puede deshacer.')) return;
+  const { ok, data } = await api('DELETE', '/admin/users?username=' + encodeURIComponent(username));
+  if (ok) {
+    toast('Usuario "' + username + '" eliminado ✓');
+    loadDeleteList();
+  } else {
+    toast(data.error || 'Error al eliminar', true);
+  }
+}
+
+async function loadResetList() {
+  const { ok, data } = await api('GET', '/admin/users');
+  const el = document.getElementById('reset-list-content');
+
+  if (!ok || !data.length) {
+    el.innerHTML = '<li class="empty-state">No hay usuarios comunes registrados.</li>';
+    return;
+  }
+
+  el.innerHTML = data.map(u => `
+    <li class="user-item">
+      <div class="user-item-name">
+        <div class="user-avatar">${u[0].toUpperCase()}</div>
+        ${u}
+      </div>
+      <div class="user-actions">
+        <button class="btn btn-orange btn-sm"
+                onclick="confirmReset('${u}')">Blanquear</button>
+      </div>
+    </li>
+  `).join('');
+}
+
+async function confirmReset(username) {
+  if (!confirm('¿Blanquear la contraseña de "' + username + '"?')) return;
+  const { ok, data } = await api('POST', '/admin/reset', { username });
+  if (ok) {
+    toast('Contraseña de "' + username + '" restablecida ✓');
+  } else {
+    toast(data.error || 'Error al blanquear', true);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// Operaciones del USUARIO COMÚN
+// ══════════════════════════════════════════════════════════════
+
+async function loadLastLogin() {
+  const { ok, data } = await api('GET', '/user/lastlogin');
+  const el = document.getElementById('last-login-value');
+  if (ok) {
+    el.textContent = data.lastLogin || 'Sin registros previos';
+  } else {
+    el.textContent = 'Error al cargar';
+  }
+}
+
+async function handleChangePassword(e) {
+  e.preventDefault();
+  const current = document.getElementById('cp-current').value;
+  const newPass = document.getElementById('cp-new').value;
+  const confirm = document.getElementById('cp-confirm').value;
+
+  if (newPass !== confirm) {
+    toast('Las contraseñas nuevas no coinciden.', true);
+    return;
+  }
+
+  const { ok, data } = await api('POST', '/user/password', {
+    current, newpass: newPass
+  });
+
+  if (ok) {
+    toast('Contraseña cambiada correctamente ✓');
+    document.getElementById('cp-current').value = '';
+    document.getElementById('cp-new').value     = '';
+    document.getElementById('cp-confirm').value = '';
+  } else {
+    toast(data.error || 'Error al cambiar la contraseña', true);
+  }
+}
+</script>
+
+</body>
+</html>
